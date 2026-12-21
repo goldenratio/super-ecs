@@ -6,7 +6,6 @@ import type { Component } from '../component.js';
 
 import { EntityList } from './entity-list.js';
 import { Family } from './family.js';
-import type { TickerDataLike } from '../types/index.js';
 
 export class World {
   private readonly _systems: Array<System> = [];
@@ -116,14 +115,14 @@ export class World {
 
   /**
    * For each system in the world, call its `update` method.
-   * @param tickerData
+   * @param data
    */
-  update(tickerData: TickerDataLike): void {
+  update(data: unknown): void {
     const systems = this._systems;
     const len = systems.length;
 
     for (let i = 0; i < len; ++i) {
-      systems[i]?.update(tickerData);
+      systems[i]?.update(data);
     }
   }
 

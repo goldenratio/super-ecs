@@ -1,10 +1,9 @@
-import type { World } from './world/index.js';
-import type { TickerDataLike } from './types/index.js';
+import type { World } from "./world/world.js";
 
 /**
  * The system is responsible for updating the entities.
  */
-export class System {
+export class System<TUpdateData = unknown> {
   private _world: World | undefined;
 
   /**
@@ -27,7 +26,7 @@ export class System {
    * Update loop
    * @param tickerData
    */
-  update(tickerData: TickerDataLike): void {
+  update(data: TUpdateData): void {
     // empty
   }
 
