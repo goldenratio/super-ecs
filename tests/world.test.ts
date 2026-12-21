@@ -48,6 +48,60 @@ function createEntityC() {
 }
 
 describe('World', () => {
+  it('detaches component listeners on removal and reconnects on re-addition', () => {
+    const world = new World();
+    const entity = new Entity();
+    const component = new DummyComponent(COMPONENT_NAMES.CompA);
+    const added: Entity[] = [];
+    const removed: Entity[] = [];
+    world.entityAdded([component.name]).add(value => added.push(value));
+    world.entityRemoved([component.name]).add(value => removed.push(value));
+
+    world.addEntity(entity).addEntity(entity);
+    entity.addComponent(component);
+    assert.deepStrictEqual(added, [entity]);
+    world.removeEntity(entity);
+    entity.removeComponent(component.name).addComponent(component);
+    assert.deepStrictEqual(world.getEntities([component.name]), []);
+    assert.deepStrictEqual(added, [entity]);
+    assert.deepStrictEqual(removed, [entity]);
+
+    world.addEntity(entity);
+    entity.removeComponent(component.name);
+    assert.deepStrictEqual(added, [entity, entity]);
+    assert.deepStrictEqual(removed, [entity, entity]);
+    world.removeAllEntities();
+    entity.addComponent(component);
+    assert.deepStrictEqual(world.getEntities([component.name]), []);
+  });
+
+  it('keeps listener cleanup independent for entities shared by worlds', () => {
+    const first = new World();
+    const second = new World();
+    const entity = new Entity();
+    const component = new DummyComponent(COMPONENT_NAMES.CompA);
+    first.getEntities([component.name]);
+    second.getEntities([component.name]);
+    first.addEntity(entity);
+    second.addEntity(entity);
+    first.removeEntity(entity);
+    entity.addComponent(component);
+    assert.deepStrictEqual(first.getEntities([component.name]), []);
+    assert.deepStrictEqual(second.getEntities([component.name]), [entity]);
+  });
+
+  it('allows listeners to detach from family signals', () => {
+    const world = new World();
+    const events: Entity[] = [];
+    const cleanup = world.entityAdded([COMPONENT_NAMES.CompA])
+      .add(entity => events.push(entity));
+    const entity = createEntityA();
+    world.addEntity(entity);
+    cleanup();
+    world.addEntity(createEntityA());
+    assert.deepStrictEqual(events, [entity]);
+  });
+
   it('should get correct entities for each family', () => {
     const world = new World();
 
@@ -182,11 +236,11 @@ describe('World', () => {
     let aListener = false;
     let bListener = false;
 
-    world.entityAdded$([COMPONENT_NAMES.CompA]).subscribe(() => {
+    world.entityAdded([COMPONENT_NAMES.CompA]).add(() => {
       aListener = true;
     });
 
-    world.entityAdded$([COMPONENT_NAMES.CompB]).subscribe(() => {
+    world.entityAdded([COMPONENT_NAMES.CompB]).add(() => {
       bListener = true;
     });
 
@@ -206,17 +260,17 @@ describe('World', () => {
     let abListener = false;
     let cListener = false;
 
-    world.entityAdded$([COMPONENT_NAMES.CompA]).subscribe(() => {
+    world.entityAdded([COMPONENT_NAMES.CompA]).add(() => {
       aListener = true;
     });
 
-    world.entityAdded$([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB]).subscribe(
+    world.entityAdded([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB]).add(
       () => {
         abListener = true;
       },
     );
 
-    world.entityAdded$([COMPONENT_NAMES.CompC]).subscribe(() => {
+    world.entityAdded([COMPONENT_NAMES.CompC]).add(() => {
       cListener = true;
     });
 
@@ -237,11 +291,11 @@ describe('World', () => {
     let aListener = false;
     let bListener = false;
 
-    world.entityRemoved$([COMPONENT_NAMES.CompA]).subscribe(() => {
+    world.entityRemoved([COMPONENT_NAMES.CompA]).add(() => {
       aListener = true;
     });
 
-    world.entityRemoved$([COMPONENT_NAMES.CompB]).subscribe(() => {
+    world.entityRemoved([COMPONENT_NAMES.CompB]).add(() => {
       bListener = true;
     });
 
@@ -263,7 +317,7 @@ describe('World', () => {
 
     let abListener = false;
 
-    world.entityAdded$([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB]).subscribe(
+    world.entityAdded([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB]).add(
       () => {
         abListener = true;
       },
@@ -286,8 +340,8 @@ describe('World', () => {
     let abListener = false;
 
     world
-      .entityRemoved$([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB])
-      .subscribe(() => {
+      .entityRemoved([COMPONENT_NAMES.CompA, COMPONENT_NAMES.CompB])
+      .add(() => {
         abListener = true;
       });
 

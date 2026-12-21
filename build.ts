@@ -63,7 +63,6 @@ async function perform_build(options?: BuildOptions): Promise<void> {
     sourcemap: true,
     tsconfig: tsconfigPath,
     drop: ["console", "debugger"],
-    external: ["rxjs"],
     define: {
       "process.env.PROD": "true",
     }

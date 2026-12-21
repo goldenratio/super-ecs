@@ -1,5 +1,4 @@
-import type { Observable } from 'rxjs';
-import { Subject } from 'rxjs';
+import { Signal } from '../signal.js';
 
 import type { Entity } from '../entity.js';
 import type { Component } from '../component.js';
@@ -9,8 +8,8 @@ import { EntityList } from './entity-list.js';
 export class Family {
   private readonly _componentNames: ReadonlyArray<symbol>;
 
-  private readonly _entityAddedSubject$ = new Subject<Entity>();
-  private readonly _entityRemovedSubject$ = new Subject<Entity>();
+  private readonly _entityAddedSignal = new Signal<Entity>();
+  private readonly _entityRemovedSignal = new Signal<Entity>();
   private readonly _entities = new EntityList();
 
   constructor(componentNames: ReadonlyArray<symbol>) {
@@ -31,7 +30,7 @@ export class Family {
   addEntityIfMatch(entity: Entity): void {
     if (!this._entities.has(entity) && this.matchEntity(entity)) {
       this._entities.add(entity);
-      this._entityAddedSubject$.next(entity);
+      this._entityAddedSignal.dispatch(entity);
     }
   }
 
@@ -42,7 +41,7 @@ export class Family {
   removeEntity(entity: Entity): void {
     if (this._entities.has(entity)) {
       this._entities.remove(entity);
-      this._entityRemovedSubject$.next(entity);
+      this._entityRemovedSignal.dispatch(entity);
     }
   }
 
@@ -62,23 +61,23 @@ export class Family {
     for (let i = 0; i < len; ++i) {
       if (names[i] === component.name) {
         this._entities.remove(entity);
-        this._entityRemovedSubject$.next(entity);
+        this._entityRemovedSignal.dispatch(entity);
       }
     }
   }
 
   /**
-   * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+   * Call the cleanup function returned by `add` when done listening.
    */
-  get entityAdded$(): Observable<Entity> {
-    return this._entityAddedSubject$.asObservable();
+  get entityAdded(): Signal<Entity> {
+    return this._entityAddedSignal;
   }
 
   /**
-   * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+   * Call the cleanup function returned by `add` when done listening.
    */
-  get entityRemoved$(): Observable<Entity> {
-    return this._entityRemovedSubject$.asObservable();
+  get entityRemoved(): Signal<Entity> {
+    return this._entityRemovedSignal;
   }
 
   private matchEntity(entity: Entity): boolean {

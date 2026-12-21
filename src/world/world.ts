@@ -1,5 +1,4 @@
-import type { Observable } from 'rxjs';
-import { Subject, takeUntil } from 'rxjs';
+import type { Signal } from '../signal.js';
 
 import type { System } from '../system.js';
 import type { Entity } from '../entity.js';
@@ -14,7 +13,7 @@ export class World {
   private readonly _entities = new EntityList();
   private readonly _families = new Map<string, Family>();
 
-  private readonly _disposeEntityMap = new Map<Entity, Subject<void>>();
+  private readonly _disposeEntityMap = new Map<Entity, () => void>();
 
   constructor() {
     // empty
@@ -61,36 +60,33 @@ export class World {
    * @param entity
    */
   addEntity(entity: Entity): World {
-    // try to add the entity into each family
-    this._families.forEach(family => family.addEntityIfMatch(entity));
+    if (this._entities.has(entity)) {
+      return this;
+    }
 
-    const dispose$ = new Subject<void>();
-    this._disposeEntityMap.set(entity, dispose$);
-
-    // update the entity-family relationship whenever components are
-    // added to or removed from the entities
-    const { componentAdded$, componentRemoved$ } = entity;
-    componentAdded$.pipe(takeUntil(dispose$)).subscribe(component => this.onComponentAdded(entity, component));
-
-    componentRemoved$.pipe(takeUntil(dispose$)).subscribe(component => this.onComponentRemoved(entity, component));
+    // Track component changes only while the entity belongs to this world.
+    const removeAdded = entity.componentAdded.add(component => this.onComponentAdded(entity, component));
+    const removeRemoved = entity.componentRemoved.add(component => this.onComponentRemoved(entity, component));
+    this._disposeEntityMap.set(entity, () => {
+      removeAdded();
+      removeRemoved();
+    });
 
     this._entities.add(entity);
+    this._families.forEach(family => family.addEntityIfMatch(entity));
     return this;
   }
 
   /**
-   * Remove and entity from this world.
+   * Remove an entity from this world.
    * @param entity
    */
   removeEntity(entity: Entity): World {
-    this._families.forEach(family => family.removeEntity(entity));
+    const dispose = this._disposeEntityMap.get(entity);
+    this._disposeEntityMap.delete(entity);
+    dispose?.();
     this._entities.remove(entity);
-
-    const dispose$ = this._disposeEntityMap.get(entity);
-    if (typeof dispose$ !== 'undefined') {
-      dispose$.next();
-      this._disposeEntityMap.delete(entity);
-    }
+    this._families.forEach(family => family.removeEntity(entity));
     return this;
   }
 
@@ -132,38 +128,38 @@ export class World {
   }
 
   /**
-   * Returns the Observable for entities added with the specified components. The
-   * Observable is also emitted when a component is added to an entity causing it
+   * Returns the signal for entities added with the specified components. The
+   * signal is also dispatched when a component is added to an entity causing it
    * match the specified component names.
-   * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+   * Call the cleanup function returned by `add` when done listening.
    * @param componentNames
    */
-  entityAdded$(componentNames: ReadonlyArray<symbol>): Observable<Entity> {
+  entityAdded(componentNames: ReadonlyArray<symbol>): Signal<Entity> {
     const familyId = this.generateFamilyId(componentNames);
     this.ensureFamilyExists(componentNames, familyId);
 
     const family = this._families.get(familyId);
     if (typeof family !== 'undefined') {
-      return family.entityAdded$;
+      return family.entityAdded;
     }
 
     throw Error(`unable to perform entityAdded, ${componentNames}`);
   }
 
   /**
-   * Returns the Observable for entities removed with the specified components.
-   * The Observable is also emitted when a component is removed from an entity
+   * Returns the signal for entities removed with the specified components.
+   * The signal is also dispatched when a component is removed from an entity
    * causing it to no longer match the specified component names.
-   * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+   * Call the cleanup function returned by `add` when done listening.
    * @param componentNames
    */
-  entityRemoved$(componentNames: ReadonlyArray<symbol>): Observable<Entity> {
+  entityRemoved(componentNames: ReadonlyArray<symbol>): Signal<Entity> {
     const familyId = this.generateFamilyId(componentNames);
     this.ensureFamilyExists(componentNames, familyId);
 
     const family = this._families.get(familyId);
     if (typeof family !== 'undefined') {
-      return family.entityRemoved$;
+      return family.entityRemoved;
     }
 
     throw Error(`unable to perform entityRemoved, ${componentNames}`);
