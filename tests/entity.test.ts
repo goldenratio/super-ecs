@@ -66,7 +66,7 @@ describe('Entity', () => {
     assert.strictEqual(entity.getComponent(Symbol('invalid')), undefined);
   });
 
-  it('should emit Observables when adding components', () => {
+  it('should emit signals when adding components', () => {
     const CompA = new DummyComponent(COMPONENT_A);
     const CompB = new DummyComponent(COMPONENT_B);
     const CompC = new DummyComponent(COMPONENT_C);
@@ -74,7 +74,7 @@ describe('Entity', () => {
     let count = 0;
     const entity = new Entity();
 
-    entity.componentAdded$.subscribe(() => {
+    entity.componentAdded.add(() => {
       count++;
     });
 
@@ -91,7 +91,7 @@ describe('Entity', () => {
     let count = 0;
     const entity = new Entity();
 
-    entity.componentRemoved$.subscribe(() => {
+    entity.componentRemoved.add(() => {
       count++;
     });
 

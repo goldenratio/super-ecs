@@ -127,49 +127,39 @@ class MySystem extends System {
 }
 ```
 
-The world emits Observable when entities are added or removed. You can listen for
-specific entities and handle the Observable accordingly:
+The world dispatches synchronous signals when entities enter or leave a matching component family.
 
 ```js
 class MySystem extends System {
-
-  removedFromWorld(world) {
-    super.removedFromWorld(world);
-    if (this._disposeBag) {
-      this._disposeBag.dispose();
-    }
-  }
+  _cleanup = [];
 
   addedToWorld(world) {
     super.addedToWorld(world);
-    // Code to handle being added to world. Remember to call `super`.
 
-    this._disposeBag = new DisposeBag();
+    this._cleanup.push(
+      world.entityAdded([COMPONENT_NAMES.Position, COMPONENT_NAMES.Velocity])
+        .add(entity => {
+          // Called when an entity with both components enters the world,
+          // or gains the missing component while already in the world.
+        }),
+      world.entityRemoved([COMPONENT_NAMES.Position, COMPONENT_NAMES.Velocity])
+        .add(entity => {
+          // Called when a matching entity leaves the world,
+          // or loses one of the required components.
+        }),
+    );
+  }
 
-    this._disposeBag.completable$(world.entityAdded$([COMPONENT_NAMES.Position, COMPONENT_NAMES.Velocity]))
-      .subscribe(entity => {
-        // This function is called whenever an entity with both 'position' and
-        // 'velocity' components is added to the world. It can also be called when
-        // a component is added to an entity; for example, when an entity with
-        // only 'position' has 'velocity' added to it.
-      });
-
-    this._disposeBag.completable$(world.entityRemoved$([COMPONENT_NAMES.Position, COMPONENT_NAMES.Velocity]))
-      .subscribe(entity => {
-        // This function is called whenever an entity with both 'position' and
-        // 'velocity' components is removed from the world. It can also be called
-        // when a component is removed from an entity; for example, when an entity
-        // with both 'position' and 'velocity' has 'velocity' removed from it.
-    });
+  removedFromWorld(world) {
+    this._cleanup.forEach(remove => remove());
+    this._cleanup = [];
+    super.removedFromWorld(world);
   }
 }
 ```
 
-`DisposeBag` util is avialable [here](https://github.com/goldenratio/super-ecs-example/blob/main/src/utils/dispose-bag/dispose-bag.ts)
-
-Port of [CES.js](https://github.com/qiao/ces.js) with some changes,
-- instead of `signal`, we use `rxjs`
-- component names should be of type `symbol`
+See the [migration guide](./MIGRATION_GUIDE.md) for API changes and an optional
+RxJS adapter for using operators such as `take(1)`.
 
 ## Release
 

@@ -1,5 +1,4 @@
-import type { Observable } from 'rxjs';
-import { Subject } from 'rxjs';
+import { Signal } from './signal.js';
 
 import type { Component } from './component.js';
 
@@ -14,8 +13,8 @@ export class Entity {
 	 */
 	public readonly id: number;
 
-	private readonly _componentAddedSubject$ = new Subject<Component>();
-	private readonly _componentRemovedSubject$ = new Subject<Component>();
+	private readonly _componentAddedSignal = new Signal<Component>();
+	private readonly _componentRemovedSignal = new Signal<Component>();
 
 	private readonly _componentMap = new Map<symbol, Component>();
 
@@ -49,7 +48,7 @@ export class Entity {
 	 */
 	addComponent(component: Component): Entity {
 		this._componentMap.set(component.name, component);
-		this._componentAddedSubject$.next(component);
+		this._componentAddedSignal.dispatch(component);
 		return this;
 	}
 
@@ -61,24 +60,24 @@ export class Entity {
 		const component = this._componentMap.get(componentName);
 		if (typeof component !== 'undefined') {
 			this._componentMap.delete(componentName);
-			this._componentRemovedSubject$.next(component);
+			this._componentRemovedSignal.dispatch(component);
 		}
 		return this;
 	}
 
 	/**
-	 * Stream triggered when a component is added
-	 * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+	 * Signal dispatched when a component is added
+	 * Call the cleanup function returned by `add` when done listening.
 	 */
-	get componentAdded$(): Observable<Component> {
-		return this._componentAddedSubject$.asObservable();
+	get componentAdded(): Signal<Component> {
+		return this._componentAddedSignal;
 	}
 
 	/**
-	 * Stream triggered when a component is removed
-	 * Note: make sure to unsubscribe. If needed, use `DisposeBag` util
+	 * Signal dispatched when a component is removed
+	 * Call the cleanup function returned by `add` when done listening.
 	 */
-	get componentRemoved$(): Observable<Component> {
-		return this._componentRemovedSubject$.asObservable();
+	get componentRemoved(): Signal<Component> {
+		return this._componentRemovedSignal;
 	}
 }
